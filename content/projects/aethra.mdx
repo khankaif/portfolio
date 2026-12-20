@@ -1,41 +1,67 @@
 export const meta = {
   title: "Aethra",
-  description: "A jewelry commerce platform deployed once per client, where every price is computed on the server from current metal and diamond rate masters. In progress.",
+  description: "Pricing software for jewelry stores. A diamond rate preview went from 149 seconds to 2.3 in a catalog test.",
   date: "2026-09-25",
-  order: 5,
-  role: "Product Engineer — primary on the rebuild",
-  team: "Me (232 of 245 commits); an intern set up Docker/CI deployment",
+  order: 1,
+  role: "Lead engineer",
+  team: "Me (lead) and 2 interns",
   timeline: "Aug 2026 – present",
-  stats: [
-    { value: "1 file", label: "configures a whole client deployment" },
-    { value: "1", label: "design builder for every product" },
-    { value: "0", label: "prices typed by hand" },
-  ],
-  stack: ["Medusa v2", "TypeScript", "Node.js", "PostgreSQL", "Redis", "Next.js", "Docker", "Jest"],
+  stack: ["TypeScript", "Node.js", "Medusa v2", "PostgreSQL", "Redis", "Stripe", "Docker"],
 }
 
-## The pain
+A jeweler changes the price of a grade of diamond. Before they hit Save, they want to know which rings will get more expensive.
 
-A diamond jewelry price isn't a number someone types in. It's metal weight times today's rate, plus wastage and making charges, plus every stone priced by shape, size, colour and clarity, each with its own markup. Gold moves every day. A store with hand-entered prices is wrong by tomorrow.
+My first version of that preview took **two and a half minutes**. I'd have clicked Save again just to see if the button worked.
 
-## The bet
+I lead engineering on Aethra, a white-label commerce platform for jewelers — one codebase, deployed single-tenant per client, serving both B2B wholesale and direct-to-consumer storefronts. A client configures their own branding, currencies, taxes and shipping; nobody forks the code to open a store.
 
-Price is a calculation, not a field. Each product stores its recipe (metal lines and diamond lines), and the price is computed on the server from rate masters. When a rate changes, products are repriced. A product whose inputs aren't complete gets no price and stays unpublished, so a wrong price can't reach the storefront.
+Nothing in it has a fixed price. A ring costs what its metal rate, karat, weight, stones, ring size, GST and the buyer's regional markup say it costs today, so every price is worked out on the server, never trusted from the page. The tests below run on a catalog of 5,195 designs, 243,000 variants and 469,000 prices.
 
-## Decisions
+<PricingDemo />
 
-### Why throw away the first version?
+## Finding the 191 that mattered
 
-The first prototype, which an intern researched under my direction, followed a pricing scope the business had moved past. Instead of patching it, I archived it, wrote down the pricing rules as one rulebook agreed with the business, and rebuilt one module at a time. Each module is model, API, admin UI and tests, finished before the next one starts.
+For one diamond cost change, the first version checked 4,907 designs. Only 191 changed price.
 
-### Multi-tenant or one deployment per client?
+I made the engine remember which rates each design could use. When a rate changes, we can look up the designs that might need it. That brought the list down to **192**.
 
-One per client. Jewelry businesses want their data on their own server. Everything client-specific lives in one config file, and an idempotent setup script turns it into a working store: regions, currencies, sales channels and admin. Running it again updates instead of duplicating.
+Why keep the extra one? A stone that qualifies might be too expensive to win today. Lower its price tomorrow and it could become the cheapest option. If I only tracked the current winner, I'd miss that ring.
 
-### How do you white-label someone else's admin?
+## Checking the shortcut
 
-A build-time Vite plugin replaces the framework's name and logo with the client's, and fails the build if any original branding text remains. A framework upgrade can't quietly bring it back.
+A faster answer is worth nothing if it's a different answer. So I compared the new SQL with the original loader on all 5,195 designs. They returned the same data.
 
-## Status
+The test I cared about most was on the prices we skipped. Across 338 test edits, we checked 37,048 of them. None had changed.
 
-Built: metal, diamond size and rate masters; categories; one design builder for every product with a live price panel; shopper options; resumable bulk CSV import. Next: multi-currency pricing and price snapshots on quotes and orders.
+Gold is a different story. A change there really can affect most of the catalog. That preview still took 57 seconds. For long saves, staff track the job in the background and carry on working.
+
+## The slow thing underneath
+
+The preview was the sharp end of a slower problem. Repricing the whole catalog took **531 seconds**, and the reason was embarrassing: for each design, the engine scanned the full variant list again. Five thousand designs, two hundred thousand variants, one scan each.
+
+I replaced those scans with hash lookups keyed on the attributes that decide a price, and batched the Postgres reads instead of fetching per design. That's the **Full catalog** tab above: 531 seconds down to 141, a **73%** cut, with the optimized SQL checked against the ORM's answer on every design.
+
+A second slowdown had nothing to do with pricing. Creating a design had been getting worse all year, and the cause was a Postgres sequential scan over 116,000 rows: the query Medusa generated couldn't use the index that already existed. Rewriting it so the planner would take that index brought the lookup to **1.9 ms**.
+
+## What if the rate changes mid-sale?
+
+Rates move while people are shopping, so "reprice everything" and "take payment" are two things that must not collide.
+
+Repricing takes a distributed lock, so two rate changes can't interleave and leave half a catalog on yesterday's gold. New prices are written before the old ones are retired, which means a shopper never hits a window with no price at all — I tested that with four concurrent updates. Checkout recalculates from scratch rather than trusting the page, and a placed order keeps a snapshot of what it was actually sold at.
+
+Saves that will take more than three seconds return `202 Accepted` and finish as a background job, with the API and the workers talking over a Redis event bus. A failed rate update leaves the existing prices alone. Half-repriced is worse than not repriced.
+
+## How do you test a number nobody can check by hand?
+
+Nobody can eyeball whether 469,000 prices are right, which makes this the kind of code where tests are the only feedback you get. The service is 137 API routes and **94 test suites**, 60 of them integration suites against a real database.
+
+The parts that touch other systems get the same treatment: inventory webhooks are verified with HMAC and their retries are idempotent, so a duplicate delivery can't double-count stock. Stripe handles checkout, capture and returns, and every order produces a PDF invoice. Pricing and cart endpoints are rate limited, and admin routes are behind role-based access control.
+
+<StatGrid stats={[
+  { value: "73%", label: "faster full-catalog reprice", sub: "531s → 141s · 243,000 variants" },
+  { value: "2.3s", label: "diamond rate preview, was 149s", sub: "4,907 designs checked → 192" },
+  { value: "1.9ms", label: "design lookup, was a 116,000-row scan", sub: "Medusa query reworked onto the index" },
+  { value: "94", label: "test suites across 137 API routes", sub: "60 of them integration" },
+]} />
+
+It ships as Docker images, which is the part that makes single-tenant deployments bearable: a new client is a new stack from the same build, not a new branch.

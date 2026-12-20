@@ -1,6 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
-
 export interface ProjectMeta {
     title: string;
     description: string;
@@ -12,14 +9,20 @@ export interface ProjectMeta {
     timeline: string;
     url?: string;
     hero?: string;
-    stats?: { value: string; label: string }[];
     stack?: string[];
 }
 
-const DIR = path.join(process.cwd(), "content/projects");
+/** The published set. Everything else in content/projects stays a draft. */
+const SLUGS = [
+    "aethra",
+    "univdiam-custom-portal",
+    "zefyron-saas-platform",
+    "diamond-ledger",
+    "contextquant",
+] as const;
 
-export function getSlugs() {
-    return fs.readdirSync(DIR).filter((f) => f.endsWith(".mdx")).map((f) => f.replace(/\.mdx$/, ""));
+export function getSlugs(): string[] {
+    return [...SLUGS];
 }
 
 export async function getProject(slug: string) {

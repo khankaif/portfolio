@@ -15,7 +15,7 @@ const LAYERS = [
 
 export default function ArchitectureFlow() {
     return (
-        <div className="not-prose my-8 rounded-xl border border-border/80 bg-card/60 p-5 sm:p-6 flex flex-col gap-5">
+        <div className="figure figure-pad flex flex-col gap-5">
             <div className="flex items-center justify-between border-b border-border/40 pb-3">
                 <span className="font-mono text-micro uppercase tracking-wider text-muted-foreground">
                     System Architecture · Turborepo Monorepo

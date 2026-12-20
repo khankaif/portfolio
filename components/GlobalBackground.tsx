@@ -25,7 +25,7 @@ const GlobalBackground: React.FC = () => {
       {/* The Dimming Layer 
          Added backdrop-blur-sm as requested to further soften the underlying colors
       */}
-      <div className="absolute inset-0 bg-white/70 dark:bg-black/70 backdrop-blur-3xl" />
+      <div className="absolute inset-0 bg-white/82 dark:bg-black/82 backdrop-blur-3xl" />
     </div>
   );
 };

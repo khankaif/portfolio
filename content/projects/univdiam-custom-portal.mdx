@@ -1,99 +1,81 @@
 export const meta = {
   title: "UnivDiam",
-  description: "The ordering platform behind a jewelry manufacturer's custom work. I spent most of 2026 making it trustworthy: chat that doesn't lose messages, a security pass, and numbers the business can actually read.",
+  description: "One place for retailers to order custom jewelry, review drawings and talk to the factory. Self-service ordering went from 21% to 70%.",
   date: "2025-06-01",
-  order: 1,
-  role: "Product Engineer",
-  team: "6 engineers",
+  order: 2,
+  role: "Lead engineer",
+  team: "Me (lead) and 5 contractors",
   timeline: "Aug 2025 – present",
   url: "https://app.univdiam.com/",
-  hero: "/projects/univdiam-hero.jpg",
-  stats: [
-    { value: "247", label: "orders from 20 retailers" },
-    { value: "14 → 63", label: "orders per month, Feb–Jul 2026" },
-    { value: "21% → 60%", label: "orders placed self-serve" },
-  ],
-  stack: ["React", "TypeScript", "Turborepo", "Express", "MySQL", "Redis", "BullMQ", "Socket.IO", "S3", "Sentry", "pm2", "nginx"],
+  stack: ["React", "Node.js", "Express", "MySQL", "Redis", "BullMQ", "Socket.IO", "Nginx", "PM2"],
 }
 
-UnivDiam makes custom jewelry for retailers. A store sends a request, UnivDiam's team draws it in CAD, the retailer approves or asks for changes, and the piece goes to the factory. Before this platform, all of that happened over WhatsApp, phone calls and email, and the only way to find out where an order stood was to ask someone.
+You ask the factory to make a ring a little thinner. Your message appears twice, then disappears. Do you send it again?
 
-<BeforeAfter
-  beforeTitle="Before · Operational Friction"
-  beforeItems={[
-    "Orders and design revisions coordinated across chaotic WhatsApp threads and phone calls",
-    "CAD 3D files emailed back and forth with zero audit trail or version history",
-    "Retailers repeatedly asking staff for status updates with zero self-serve visibility",
-    "Manual pricing quotes typed on scratchpads leading to costly calculation mistakes"
-  ]}
-  afterTitle="After · The Shipped Platform"
-  afterItems={[
-    "Unified B2B order portal with end-to-end milestone and production stage tracking",
-    "Real-time client-to-factory chat: messages are never lost or duplicated",
-    "Self-serve ordering for 20 retailers, scaling from 14 to 63 orders per month"
-  ]}
-/>
+That was a real bug in the chat I built for UnivDiam. Before we launched, a retailer might ask for a change over WhatsApp, get a drawing by email and call to check which version was going into production. I led the team that brought the drawings, quotes and conversation into one order.
 
-The platform puts each order in one place: the request, every CAD version, the quote and the conversation about it. It's a Turborepo monorepo with three React apps (retailers, staff, analytics) and one Express API on MySQL, with Socket.IO for anything live.
+It's three apps on one Express and MySQL API: a retailer portal for placing orders and approving CAD designs, a staff console for running the factory queue, and an analytics app for tracking where orders sit and how long each stage takes. Anything slow or failure-prone — renders, exports, notification fan-out — goes to BullMQ workers on Redis rather than blocking a request. It runs on a Linux VPS behind Nginx, under PM2.
 
-<ArchitectureFlow />
+## One message, four arrivals
 
-It went live in February 2026. By July it was handling 63 orders a month, up from 14, and 60% of them were placed by retailers themselves instead of typed in by staff.
-
-## The security audit
-
-In July, a few months after launch, I paused feature work and read the codebase end to end. Retailers were relying on it every day by then, and nobody had looked at it as a whole.
-
-<Callout type="security" title="Critical Vulnerabilities Patched: SEC-5 & SEC-6">
-I wrote up what I found as a numbered security audit. Two vulnerabilities were severe:
-
-- **SEC-6 (Broken Object-Level Authorization):** Any logged-in retailer could mutate orders belonging to other retailers by manipulating the order ID in payload parameters. I scoped order mutations strictly to verified stakeholders on that order.
-- **SEC-5 (Stored XSS):** Chat messages were rendered as raw HTML without sanitizing. I piped every render through an HTML sanitizer.
-- **Session Hardening:** Migrated user sessions to HTTP-only refresh cookies with silent background renewal, and made the Socket.IO server reject revoked or stale tokens immediately.
-</Callout>
-
-## Chat kept losing messages
-
-Later that month, a message someone had just sent would sometimes disappear from chat, or show up twice.
-
-A sent message could reach the screen four ways: the copy we showed instantly, the socket echo, the response to the POST, and the next page fetch. Nothing tied those four together, so the UI was guessing which ones were the same message. Sometimes it guessed wrong.
-
-The fix was boring once I saw it. The client now gives each message an ID before sending it, and every copy is matched on that ID. When the server's version arrives, it replaces the temporary one. I also pulled the chat logic, which was duplicated across the two portals, into a single `useOrderChat` hook, so the fix only had to happen once.
+Try sending a message below. Then turn on client IDs and send another.
 
 <ChatSyncDemo />
 
-## Unread counts & watermarking
+I wanted the message to appear as soon as you pressed Send. That gave us one copy on screen. Three more could arrive through the live connection, the response to the send request and a fresh fetch of the conversation.
 
-Unread badges had the same kind of problem. They were counted in the browser, so two tabs or a phone and a laptop would disagree.
+A fetch that started **before** you hit Send could finish **after** it and wipe out the new message. I gave each message an ID on the sender's device. Now the different copies confirm the same bubble, and a late fetch merges into the conversation.
 
-<Callout type="insight" title="Why Watermarking Beats Client-Side Badge Counts">
-Counting unread badges in browser memory caused state drift across devices (phone vs laptop vs active tabs). By storing a single monotonic integer watermark (`last_read_id`) per user per order in the database, read receipts become resilient to out-of-order network requests and idempotent on replays.
+## Read by whom?
+
+We'd put a single read flag on each message. When I opened an order, your unread badge disappeared too.
+
+I switched to one bookmark per reader per order. I can read ahead without moving your bookmark, and the whole visit costs **one upsert** rather than a write per message. And because reading a request and replying to it are separate actions, the staff inbox keeps showing who still needs an answer.
+
+Unread counts had the matching problem on the read side: one query per conversation to draw one number in the corner of the screen. One bulk query replaced them.
+
+## 82,000 rows for one badge
+
+Notifications were taking 100 to 500 milliseconds, which is a strange amount of time for a count. `EXPLAIN` said the database was walking **82,000 rows** every time, because there was no way to narrow down by receiver, type and read status together — only one column at a time.
+
+A composite MySQL index across those three let it jump straight to the matching rows. The lesson I took from it: an index on each column separately is not an index on the question you're actually asking.
+
+## Who is this order waiting on?
+
+Fifteen people share a factory queue, and the question that matters is never "what exists" but "what is stuck on me".
+
+Rather than a separate task table that could drift out of step with reality, the inbox is SQL rules over the live order data — an order with an unanswered question is a task because it *is* one. Nothing needs marking done; resolving the order clears it.
+
+Staff claim an order so two people don't redraw the same ring. Claims expire after four hours, because the failure I was actually worried about wasn't duplicated work, it was someone claiming an order and going offline, with no one able to take it back.
+
+## 29 ways in
+
+Before letting outside retailers into the system, I went through it looking for holes and found 29.
+
+<Callout type="security" title="What the review turned up">
+The dangerous ones were the quiet ones: an order ID in a URL with no check that the order belonged to you (**IDOR**), stored **XSS** in fields that came back out as HTML, **SQL injection** where input reached a query unparameterized, and **CSV formula injection** — a cell beginning with `=` that runs as a formula when someone opens the export in Excel.
 </Callout>
 
-I moved them to the server as a "watermark" per user per order: the ID of the newest message that person has seen. Roughly:
+The live connection needed the same treatment as the API: Socket.IO events are validated like any other input, and each connection is capped at 20 events per 10 seconds, so one bad client can't flood the room.
 
-```sql
-INSERT INTO chat_read_state (order_id, user_id, last_read_id)
-SELECT ?, ?, MAX(id) FROM messages WHERE order_id = ? AND id <= ?
-ON DUPLICATE KEY UPDATE
-  last_read_id = GREATEST(last_read_id, VALUES(last_read_id));
-```
+Sessions use 15-minute access tokens with seven-day refresh tokens in HTTP-only cookies. When a page fires six requests at once and all six come back 401, they share a single refresh instead of starting six.
 
-`GREATEST` means a watermark can only go forward, so a retried request or a stale tab can't mark messages unread again. The `id <= ?` cap matters too. Without it, marking a chat as read could also sweep up a message someone sent a moment earlier that hadn't reached your screen yet.
+## Keeping a price attached to the right stone
 
-Existing users needed their read state filled in. My first backfill script would have overwritten real watermarks if it ran twice, so I made it safe to re-run before it touched production.
+Catalogs arrive as Google Sheets and CSVs, and they get re-uploaded constantly. The first version matched rows by position, which works until someone deletes row 40 and every price below it shifts up one stone size.
 
-## Turning the database into answers
+Rows carry their own IDs now, so a deletion moves nothing. Media is keyed by the SHA-256 of the file, which means re-uploading the same photo is free and uploading a different one can't be served from the old cache. Large files stream to a temporary file rather than being held in memory — a 2 GB upload shouldn't be able to take the process down.
 
-The business kept asking things like "how long do orders actually take?" and nobody could answer. So I wrote a script that runs read-only queries against production and outputs a single HTML file anyone can open.
+## Where it got to
 
-The interesting part was the data, not the charts. `orders.updated_at` looked useful but was wrong: old migrations had rewritten it in bulk. I worked out stage timings from the activity log instead. That gave the first real answer: **29.9 days from order to delivery**, at the median, with the slowest orders stuck waiting for retailer approval.
+<Measure
+  caption="Share of orders retailers entered themselves"
+  note="Feb – Oct 2026 · 436 orders across 25 retail accounts"
+  rows={[
+    { name: "At launch", value: 21, display: "21%" },
+    { name: "October", value: 70, display: "70%" },
+  ]}
+  footer="Monthly orders grew 14 → 66 · 261 delivered · 11 of 12 October retailers were repeat"
+/>
 
-## Smaller things I'm glad I did
-
-- **Blind share links.** Retailers wanted to send designs to their own customers without UnivDiam's name on them. Share links are served from a neutral domain, prices are optional, and media URLs are obfuscated.
-- **Kanban pagination.** The order board loaded every order at once. It now pages each column separately and filters tags on the server.
-
-## Looking back
-
-I'd build message IDs and server-side read state into chat from day one. Retrofitting consistency into a real-time feature people already use daily was the hardest work on this project, and almost all of it could have been avoided.
+The number I actually watch is the last one. Retailers coming back is the test of whether the portal is easier than a phone call.

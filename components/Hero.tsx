@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import AnimatedGradient from "@/components/AnimatedGradient";
 import ASCIIBackground from "@/components/ASCIIBackground";
 import { useTheme } from "@/components/ThemeProvider";
@@ -20,9 +20,15 @@ const item = {
     visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE } },
 };
 
-export default function Hero() {
+export interface HeroProject {
+    title: string;
+    slug: string;
+}
+
+export default function Hero({ projects }: { projects: HeroProject[] }) {
     const { theme } = useTheme();
     const isDark = theme === "dark";
+    const veil = isDark ? "2 4 8" : "255 255 255";
 
     return (
         <section className="relative isolate w-full min-h-[92svh] flex items-center overflow-hidden px-6 pt-32 sm:pt-40 pb-20 sm:pb-28">
@@ -33,7 +39,14 @@ export default function Hero() {
                     color2={isDark ? "#217AFF" : "#FF0303"}
                     color3={isDark ? "#000000" : "#fff"}
                 />
-                <ASCIIBackground speed={50} opacity={isDark ? 0.35 : 0.12} />
+                <ASCIIBackground speed={50} opacity={isDark ? 0.35 : 0.12} zIndex={0} />
+                {/* Legibility veil over both moving layers */}
+                <div
+                    className="absolute inset-0"
+                    style={{
+                        background: `linear-gradient(to bottom, rgb(${veil} / 0.8) 0%, rgb(${veil} / 0.83) 50%, rgb(${veil} / 0.75) 71%, rgb(${veil} / 0.65) 78%, rgb(${veil} / 0.1) 96%, transparent 100%)`,
+                    }}
+                />
             </div>
 
             <motion.div
@@ -44,26 +57,26 @@ export default function Hero() {
             >
                 <motion.div
                     variants={item}
-                    className="flex items-center gap-2 font-mono text-micro uppercase text-muted-foreground"
+                    className="flex flex-nowrap items-center gap-2 font-mono text-micro uppercase text-muted-foreground max-[360px]:text-[10px] max-[360px]:tracking-tight max-[360px]:gap-1.5"
                 >
-                    <span style={{ color: "var(--portfolio-accent)" }}>Kaif Khan</span>
-                    <span>/ Product Engineer · Mumbai</span>
+                    <span className="whitespace-nowrap" style={{ color: "var(--portfolio-accent)" }}>
+                        Kaif Khan
+                    </span>
+                    <span className="whitespace-nowrap">/ Software Engineer · Mumbai</span>
                 </motion.div>
 
                 <motion.h1
                     variants={item}
-                    className="text-display font-medium text-foreground max-w-[20ch]"
+                    className="text-display lg:text-[clamp(3.4rem,4.9vw,4.4rem)] lg:leading-[1.05] font-medium text-foreground max-w-[20ch] text-balance"
                 >
                     I build the software that runs{" "}
                     <ScrambleText text="real businesses." trigger="mount" hold={500} duration={1200} delay={600} />
                 </motion.h1>
 
-                <motion.p variants={item} className="text-body text-muted-foreground max-w-prose">
-                    Four years as a product designer, now a full-stack engineer who owns the system end to
-                    end: schema, API, real-time UI and the deploy. I'm the top contributor among six engineers on a B2B jewelry
-                    ordering platform that went from 14 to 63 orders a month after launch. My strongest work
-                    is on data integrity: rules enforced in the database, safe migrations, and checking
-                    changes against production data before they ship.
+                <motion.p variants={item} className="text-body text-foreground/85 max-w-[52ch]">
+                    I started out designing screens in Figma and building them in React. Today I lead a team
+                    of eight at Carpe Diam. We build the tools jewelers use to price a ring and take it from
+                    sketch to order.
                 </motion.p>
 
                 <motion.div variants={item} className="flex flex-wrap items-center gap-3 mt-2">
@@ -81,6 +94,23 @@ export default function Hero() {
                         Get in touch
                     </Link>
                 </motion.div>
+
+                <motion.nav
+                    variants={item}
+                    aria-label="Selected projects"
+                    className="flex items-center gap-x-3 sm:gap-x-5 gap-y-1 flex-wrap -mt-3 font-mono text-micro uppercase text-foreground"
+                >
+                    {projects.map((p) => (
+                        <Link
+                            key={p.slug}
+                            href={`/works/${p.slug}`}
+                            className="inline-flex items-center gap-0.5 min-h-[28px] whitespace-nowrap transition-colors hover:text-[var(--portfolio-accent)]"
+                        >
+                            {p.title}
+                            <ArrowUpRight size={11} strokeWidth={1.75} className="shrink-0" />
+                        </Link>
+                    ))}
+                </motion.nav>
             </motion.div>
         </section>
     );

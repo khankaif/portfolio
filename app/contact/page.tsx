@@ -34,7 +34,7 @@ export default function ContactPage() {
                 index="04"
                 label="Contact"
                 title="Let's talk."
-                lede="I'm looking for Product Engineer roles in India, the EU, the US or Canada — on-site or remote. If you're hiring, or want to dig into anything on this site, email is the fastest way to reach me. I reply within two days."
+                lede="I'm looking for software engineering roles in India, the EU, the US or Canada — on-site or remote. If you're hiring, or want to dig into anything on this site, email is the fastest way to reach me. I reply within two days."
             />
 
             <MumbaiTime />

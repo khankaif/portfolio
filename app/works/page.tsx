@@ -14,12 +14,7 @@ export default async function ProjectsPage() {
     return (
         <PageShell width="content" className="gap-8">
             <section className="w-full flex flex-col gap-8">
-                <PageHeader
-                    index="02"
-                    label="Work"
-                    title="From operational friction to shipped software."
-                    lede="Each one is written as a business story: what was broken, what I owned, what shipped, and what changed."
-                />
+                <PageHeader index="02" label="Work" title="Selected work" />
 
                 <ProjectList projects={projects.map(({ slug, meta }) => ({ slug, meta }))} />
             </section>

@@ -220,6 +220,88 @@
   border-left-color: var(--portfolio-accent);
 }
 
+/* ── Case-study figures ────────────────────────────────────────────────────
+   Every block that interrupts case-study prose — demo, chart, callout,
+   screenshot, diagram — sits on this one surface. Change it here, not in the
+   components, so the figures can never drift apart again.
+   .surface     the card: radius, hairline border, tint
+   .figure      the vertical rhythm of a block that interrupts prose
+   .figure-pad  the standard inner padding
+   .figure-bar  the inset strip used for logs and field lists */
+@layer components {
+  /* the card. Compose with .figure when it stands alone in prose. */
+  .surface {
+    @apply rounded-xl border border-border/70 bg-card/60 overflow-hidden;
+  }
+
+  /* the vertical rhythm of anything that interrupts prose */
+  .figure {
+    @apply my-10;
+  }
+
+  .figure-pad {
+    @apply p-5 sm:p-6;
+  }
+
+  .figure-bar {
+    @apply rounded-sm border border-border/60 bg-muted/20 p-3;
+  }
+}
+
+/* ── Project figures (components/ProjectFigure.tsx) ────────────────────────
+   Each study draws itself once on load. Hover and focus only brighten the
+   accent detail and separate the exploded layers, both as transitions. */
+.pfig {
+  transition: color 0.35s ease;
+}
+
+.pfig-host:hover .pfig,
+.pfig-host:focus-visible .pfig {
+  color: var(--foreground);
+}
+
+.pfig-glint,
+.pfig-sweep,
+.pfig-layer {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pfig-draw {
+    from { stroke-dasharray: 240; stroke-dashoffset: 240; opacity: 0.2; }
+    to { stroke-dasharray: 240; stroke-dashoffset: 0; opacity: 1; }
+  }
+
+  @keyframes pfig-glint {
+    0% { opacity: 0; transform: scale(0.4); }
+    45% { opacity: 1; transform: scale(1.1); }
+    100% { opacity: 0.5; transform: scale(1); }
+  }
+
+  .pfig-draw { animation: pfig-draw 1.2s ease-out 1 backwards; }
+
+  .pfig-glint,
+  .pfig-sweep {
+    opacity: 0.5;
+    animation: pfig-glint 1.3s ease-out 0.4s 1 backwards;
+    transition: opacity 0.35s ease;
+  }
+
+  .pfig-host:hover .pfig-glint,
+  .pfig-host:hover .pfig-sweep,
+  .pfig-host:focus-visible .pfig-glint,
+  .pfig-host:focus-visible .pfig-sweep { opacity: 1; }
+
+  .pfig-layer { transition: transform 0.35s ease; }
+
+  .pfig-host:hover .pfig-layer-top,
+  .pfig-host:focus-visible .pfig-layer-top { transform: translateY(-4px); }
+
+  .pfig-host:hover .pfig-layer-base,
+  .pfig-host:focus-visible .pfig-layer-base { transform: translateY(4px); }
+}
+
 /* ── Terminal input focus — border lifts to accent, faint outer ring ───── */
 .terminal-field:focus-within {
   border-color: color-mix(in srgb, var(--portfolio-accent) 55%, transparent) !important;

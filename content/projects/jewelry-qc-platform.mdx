@@ -2,9 +2,9 @@ export const meta = {
   title: "Jewelry QC",
   description: "Replaced paper inspection sheets with an app that works on factory floors without signal. Client reports went from a week of pivot tables to one click.",
   date: "2026-08-01",
-  order: 3,
-  role: "Product Engineer — lead",
-  team: "Me (prototype + design), 3 interns on the rebuilds and Android port, the ops team",
+  order: 4,
+  role: "Lead engineer",
+  team: "Me (lead, prototype + design), 3 interns, the ops team",
   timeline: "2026",
   stats: [
     { value: "100%", label: "paperless inspections" },
@@ -38,7 +38,7 @@ A phone app that works fully offline, is designed for one-handed tallying, and r
 
 I cut the scope into four phases and shipped them in order: the inspection core online first, then offline sync, then spreadsheet imports, then reports. Each phase was usable and testable on its own, so the riskiest part — offline sync — was built on a core that already worked.
 
-I designed and built this version in Next.js: the outbox, the tally screen and the defect codes. An intern I mentored ported it to Vite + Express and Android (Capacitor), keeping those decisions intact.
+I designed and built this version in Next.js: the outbox, the tally screen and the defect codes. I then led its port to Vite + Express and Android (Capacitor), keeping those decisions intact.
 
 ## Decisions
 
@@ -74,8 +74,6 @@ The boring kind. Postgres for data *and* photos, behind an authenticated route: 
 | Visibility | At month end | Live |
 
 The company can take on more inspection work without adding administrative headcount.
-
-{/* TODO(kaif): add inspections per month, inspectors using it, or brands served once you have them. */}
 
 ## What I'd do differently
 

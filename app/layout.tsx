@@ -18,8 +18,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Kaif Khan — Product Engineer", template: "%s — Kaif Khan" },
-  description: "Product engineer and former product designer. I own systems end to end, from schema and API to real-time UI and deploys, for software that runs real businesses.",
+  title: { default: "Kaif Khan — Software Engineer", template: "%s — Kaif Khan" },
+  description: "Software engineer with 5 years shipping B2B products. I own systems end to end, from schema and API to real-time UI and deploys, for software that runs real businesses.",
 };
 
 export default function RootLayout({

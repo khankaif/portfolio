@@ -1,14 +1,10 @@
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { getProject, getProjects, getSlugs } from "@/lib/projects";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import PageShell from "@/components/layout/PageShell";
-import Section from "@/components/layout/Section";
-import CountUp from "@/components/motion/CountUp";
 import Toc from "@/components/motion/Toc";
-import BrowserFrame from "@/components/mdx/BrowserFrame";
 
 export const dynamicParams = false;
 
@@ -31,8 +27,6 @@ export default async function ProjectPage({
     if (!project) notFound();
 
     const { meta: m, Content } = project;
-    const stats = m.stats ?? [];
-    const technologies = m.stack ?? [];
     const allProjects = (await getProjects()).map((p) => ({ slug: p.slug, title: p.meta.title }));
     const currentIndex = allProjects.findIndex((item) => item.slug === slug);
     const prevProject = currentIndex > 0 ? allProjects[currentIndex - 1] : null;
@@ -41,79 +35,28 @@ export default async function ProjectPage({
     return (
         <PageShell width="content">
             <Toc />
-            <article className="w-full flex flex-col gap-12 sm:gap-16">
+            <article className="w-full flex flex-col gap-8 sm:gap-10">
                 <ScrollReveal>
-                <header className="flex flex-col gap-6 max-w-prose">
-                    <span className="font-mono text-micro uppercase text-muted-foreground">
-                        Case study / {m.role}
-                    </span>
+                    <header className="flex flex-col gap-4 max-w-prose">
+                        <span className="font-mono text-micro uppercase text-muted-foreground">
+                            Case study / {m.role} · {m.timeline}
+                        </span>
 
-                    <h1 className="text-display font-medium text-foreground">
-                        {m.title}
-                    </h1>
-                </header>
+                        <h1 className="text-display font-medium text-foreground">{m.title}</h1>
+
+                        <p className="text-body text-muted-foreground">{m.description}</p>
+
+                        {m.stack && (
+                            <p className="mt-1 font-mono text-micro uppercase text-muted-foreground">
+                                {m.stack.join(" · ")}
+                            </p>
+                        )}
+                    </header>
                 </ScrollReveal>
-
-                {m.hero && (
-                    <ScrollReveal delay={0.05}>
-                        <BrowserFrame url={m.url}>
-                            <Image src={m.hero} alt={m.title} width={1600} height={900} priority className="w-full h-auto block object-cover" />
-                        </BrowserFrame>
-                    </ScrollReveal>
-                )}
-
-                <ScrollReveal>
-                <div className="flex flex-col gap-6 max-w-prose">
-                    <p className="text-body text-muted-foreground">
-                        {m.description}
-                    </p>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-px border border-border/40 rounded-sm overflow-hidden bg-border/40 w-full">
-                        <MetaItem label="Year" value={m.date.slice(0, 4)} />
-                        <MetaItem label="Timeline" value={m.timeline} />
-                        <MetaItem label="Role" value={m.role} />
-                        <MetaItem label="Team" value={m.team} />
-                    </div>
-                </div>
-                </ScrollReveal>
-
-                <div className="w-full h-px bg-border my-2" />
-
-                {stats.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-px border border-border/40 rounded-sm overflow-hidden bg-border/40">
-                        {stats.map((stat) => (
-                            <div key={stat.label} className="bg-background px-6 py-6 sm:py-7">
-                                <p className="text-stat font-medium text-foreground"><CountUp value={stat.value} /></p>
-                                <p className="mt-2 font-mono text-micro uppercase text-muted-foreground">{stat.label}</p>
-                            </div>
-                        ))}
-                    </div>
-                )}
 
                 <div>
                     <Content />
                 </div>
-
-                {technologies.length > 0 && (
-                    <ScrollReveal>
-                        <Section
-                            label="System"
-                            title="Technical stack"
-                            intro="Tools are listed for context, but the case study focus stays on decisions and outcomes."
-                        >
-                            <div className="flex flex-wrap gap-2">
-                                {technologies.map((tech) => (
-                                    <span
-                                        key={tech}
-                                        className="px-2.5 py-1 rounded-sm font-mono text-micro border border-border/40 bg-muted/20 text-muted-foreground hover:bg-foreground hover:text-background transition-colors duration-200 cursor-default"
-                                    >
-                                        {tech}
-                                    </span>
-                                ))}
-                            </div>
-                        </Section>
-                    </ScrollReveal>
-                )}
 
                 {m.url && (
                     <ScrollReveal>
@@ -130,53 +73,40 @@ export default async function ProjectPage({
                 )}
             </article>
 
-            <nav className="w-full border-t border-border/60 pt-6 flex items-center justify-between gap-5">
-                {prevProject ? (
-                    <Link href={`/works/${prevProject.slug}`} className="group flex flex-col gap-1 min-w-0 no-underline">
-                        <span className="font-mono text-micro font-medium uppercase text-muted-foreground">
-                            Previous
-                        </span>
-                        <span className="text-small font-medium text-foreground truncate group-hover:text-muted-foreground transition-colors">
-                            {prevProject.title}
-                        </span>
-                    </Link>
-                ) : (
-                    <div />
-                )}
+            <nav className="w-full flex flex-col gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {prevProject ? (
+                        <Link
+                            href={`/works/${prevProject.slug}`}
+                            className="surface figure-pad group flex flex-col gap-1 min-w-0 no-underline hover:bg-muted/30 transition-colors"
+                        >
+                            <span className="font-mono text-micro uppercase text-muted-foreground">← Previous</span>
+                            <span className="text-small font-medium text-foreground truncate">{prevProject.title}</span>
+                        </Link>
+                    ) : (
+                        <div className="hidden sm:block" />
+                    )}
+
+                    {nextProject ? (
+                        <Link
+                            href={`/works/${nextProject.slug}`}
+                            className="surface figure-pad group flex flex-col gap-1 text-right min-w-0 no-underline hover:bg-muted/30 transition-colors"
+                        >
+                            <span className="font-mono text-micro uppercase text-muted-foreground">Next →</span>
+                            <span className="text-small font-medium text-foreground truncate">{nextProject.title}</span>
+                        </Link>
+                    ) : (
+                        <div className="hidden sm:block" />
+                    )}
+                </div>
 
                 <Link
                     href="/works"
-                    className="font-mono text-micro font-medium uppercase text-muted-foreground hover:text-muted-foreground transition-colors"
+                    className="self-center font-mono text-micro uppercase text-muted-foreground hover:text-foreground transition-colors"
                 >
-                    All Work
+                    All work
                 </Link>
-
-                {nextProject ? (
-                    <Link href={`/works/${nextProject.slug}`} className="group flex flex-col gap-1 text-right min-w-0 no-underline">
-                        <span className="font-mono text-micro font-medium uppercase text-muted-foreground">
-                            Next
-                        </span>
-                        <span className="text-small font-medium text-foreground truncate group-hover:text-muted-foreground transition-colors">
-                            {nextProject.title}
-                        </span>
-                    </Link>
-                ) : (
-                    <div />
-                )}
             </nav>
         </PageShell>
-    );
-}
-
-function MetaItem({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="bg-background px-4 py-3.5">
-            <p className="font-mono text-micro uppercase text-muted-foreground">
-                {label}
-            </p>
-            <p className="mt-1.5 text-small text-foreground">
-                {value}
-            </p>
-        </div>
     );
 }

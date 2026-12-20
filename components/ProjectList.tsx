@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { motion } from "framer-motion";
 import type { ProjectMeta } from "@/lib/projects";
+import ProjectFigure from "@/components/ProjectFigure";
 
 interface ProjectItem {
     slug: string;
@@ -38,9 +39,11 @@ export default function ProjectList({ projects }: { projects: ProjectItem[] }) {
                 <motion.div key={slug} variants={rowVariants}>
                     <Link
                         href={`/works/${slug}`}
-                        className="accent-left-hover group flex items-start justify-between gap-4 py-6 sm:py-7 border-b border-border/40 hover:bg-muted/20 transition-all duration-300 rounded-sm px-3 -mx-3"
+                        className="pfig-host accent-left-hover group flex items-start justify-between gap-4 sm:gap-6 py-6 sm:py-7 border-b border-border/40 hover:bg-muted/20 transition-all duration-300 rounded-sm px-3 -mx-3"
                     >
-                        <div className="flex flex-col gap-1.5 min-w-0 max-w-prose">
+                        <ProjectFigure slug={slug} />
+
+                        <div className="flex flex-col gap-1.5 min-w-0 max-w-prose mr-auto">
                             <h2 className="text-heading font-medium text-foreground">{meta.title}</h2>
                             <p className="text-body text-muted-foreground leading-relaxed">{meta.description}</p>
                             <p className="mt-1.5 font-mono text-micro uppercase text-muted-foreground">

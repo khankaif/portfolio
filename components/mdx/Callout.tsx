@@ -18,7 +18,7 @@ export default function Callout({
     return (
         <aside
             className={cn(
-                "not-prose my-6 rounded-xl border border-border/80 bg-muted/30 p-5 flex flex-col gap-2.5",
+                "figure surface figure-pad flex flex-col gap-2.5",
                 security && "border-destructive/30 bg-destructive/5",
             )}
         >

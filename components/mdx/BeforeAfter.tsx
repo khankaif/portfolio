@@ -32,7 +32,7 @@ export default function BeforeAfter({ beforeTitle, beforeItems, afterTitle, afte
     ];
 
     return (
-        <div className="not-prose my-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="figure grid grid-cols-1 md:grid-cols-2 gap-4">
             {columns.map(({ title, items, Icon, glyph, box, tone, text, mark }) => (
                 <div key={title} className={`rounded-xl border ${box} p-5 flex flex-col gap-3`}>
                     <div className="flex items-center gap-2">

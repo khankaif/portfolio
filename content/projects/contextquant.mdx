@@ -1,0 +1,70 @@
+export const meta = {
+  title: "ContextQuant",
+  description: "An MCP proxy that shrinks huge JSON tool results before they reach an AI agent, tells the agent exactly what it cut, and gives it a way to get the cut parts back.",
+  date: "2026-11-09",
+  order: 5,
+  role: "Engineer — solo",
+  team: "Just me",
+  timeline: "Oct – Nov 2026",
+  url: "https://github.com/khankaif/ContextQuant",
+  stack: ["TypeScript", "Bun", "Node.js", "MCP", "o200k tokenizer"],
+}
+
+Ask an agent "which open auth bugs are unassigned?" and it runs one GitHub search. Thirty issues come back: about **70,000 tokens** of every issue body, sixty API links per issue, and the same four authors' profiles repeated thirty times.
+
+The agent needs four fields.
+
+Every client I looked at handles this one of three ways. Send it all, and the context is gone for the rest of the task. Truncate it silently, and the agent has to guess what's missing. Save it to a file, which is fine right up until the agent has no shell to read the file with.
+
+So I built a proxy that sits between the client and the MCP server and tries a fourth thing: cut the result hard, and **declare every cut**. It's published on npm as `contextquant`, so it drops into an existing MCP client config without touching the server behind it.
+
+<ContextDemo />
+
+## Why declaring it is the whole trick
+
+Cutting the result is the easy half. Anyone can drop long fields and watch the token count fall.
+
+The interesting failure is what a model does with a hole it can't see. I asked for a person's headline after quietly dropping that field, and the model answered with their job title — confidently, every time. It wasn't lying so much as filling a gap it had no way to know was a gap.
+
+Give it a two-line header saying `body`, `user.*` and `*_url` were removed and can be fetched with `contextquant_more`, and the same model says "not shown" and goes and gets it. Same data, opposite behaviour. An agent can handle missing information; it cannot handle not knowing information is missing.
+
+What survives the cut: short scalar fields, anything that varies between records, and values shared by every record get printed once at the top instead of thirty times. What goes: long prose, machine-readable links, repeated metadata. The rest is fitted to a token budget.
+
+<Measure
+  caption="Five live GitHub searches, replayed byte for byte"
+  note="Measured with the o200k tokenizer, not estimated"
+  rows={[
+    { name: "Raw tool output", value: 373000, display: "373,000" },
+    { name: "Through ContextQuant", value: 38000, display: "38,000" },
+  ]}
+  footer="90% fewer tokens — same five results, same questions"
+/>
+
+## Did it actually help the agent?
+
+Token counts are easy to win and easy to fool yourself with — truncating everything to nothing wins on tokens. The question is whether the agent still answers correctly.
+
+I captured real GitHub results once and replayed them byte for byte, so every option saw identical input. Twelve questions, graded in code, three runs each across Claude Haiku, Claude Sonnet and Gemini Flash, for an agent with no shell.
+
+| Agent without a shell | Correct | Confidently wrong |
+|---|---|---|
+| Raw JSON | 19/108 | 0 |
+| **ContextQuant** | **105/108** | **0** |
+| mcp-trunc-proxy | 93/108 | 6 |
+
+Raw JSON scores badly because the agent runs out of room before it reaches the answer. The column I care about more is the second one: truncating without saying so produces six confident wrong answers, and declaring the cut produces none.
+
+## What didn't work
+
+The first version was a dictionary compressor written in C, replacing common substrings with rare symbols. Measured against a real tokenizer it saved **nothing** — the rare symbols cost more tokens than the words they replaced. Compression and tokenization are not the same axis, and I only found that out by measuring. That failure is why this version removes fields instead of shortening text.
+
+The second honest result is in the benchmark I almost didn't run. For a coding agent that *does* have a shell, dumping the raw result to a file and running `jq` was just as accurate and about **2× cheaper** — because ContextQuant's 8k tokens sit in the context window and get re-read every single turn, while a file costs nothing until you open it.
+
+<StatGrid stats={[
+  { value: "−90%", label: "tokens on five live GitHub searches", sub: "373,000 → 38,000 · o200k" },
+  { value: "105/108", label: "correct answers for an agent with no shell", sub: "raw JSON: 19 · mcp-trunc-proxy: 93" },
+  { value: "0", label: "confidently wrong answers", sub: "silent truncation produced 6" },
+  { value: "v0.3.1", label: "published on npm as contextquant", sub: "MIT · TypeScript · Bun" },
+]} />
+
+So the answer to the question I set out to test is narrower than I wanted: declaring your cuts wins clearly for agents that can't run code, and loses on cost for agents that can. I'd rather publish that than the half of it that flatters the project.

@@ -1,60 +1,45 @@
 export const meta = {
   title: "Zefyron",
-  description: "Gave six products for startups, investors, corporates and universities one design language, while the company was still deciding what it was. Joined as a design intern in its founding year; designed and built the components in React.",
+  description: "Investor search across 390,000 profiles and a shared design system for six connected products.",
   date: "2025-07-01",
-  order: 6,
-  role: "UI/UX Designer, founding team (design + frontend)",
+  order: 3,
+  role: "Frontend Engineer (intern → full-time)",
   team: "CDO, founders & engineering",
   timeline: "Oct 2021 – Jul 2025",
   url: "https://zefyron.com/en",
-  stats: [
-    { value: "6+", label: "products on one design system" },
-    { value: "4", label: "user groups: founders, investors, corporates, universities" },
-    { value: "2024", label: "seed round, pitch materials I designed" },
-  ],
+  stack: ["JavaScript", "React", "React Query", "Redux Toolkit", "Figma", "Webflow"],
 }
 
-## The pain
+Pick **Pre-seed** and **Europe** in the example below. You'll get zero results. Now change just the stage to Seed.
 
-Zefyron set out to connect the whole innovation ecosystem — startups, investors, corporates and universities — through one AI-driven platform: deal flow, events, pitch decks, investor databases, valuation, and more.
+<InvestorDemo />
 
-It was an entirely new product category, built from zero while the company was still working out what it was. Without a shared language, each new tool risked looking and behaving differently, and moving between them would feel like switching products.
+That small interaction is a good example of the work I did at Zefyron. I joined as an intern through VCBay and spent four years designing interfaces in Figma and building them in React — remote, with engineers in India and the people who'd use it in Germany, from beta through launch.
 
-## Why it mattered
+The real investor database had over 390,000 profiles. The screens are under NDA, so I've illustrated the interaction here with six fictional profiles.
 
-The pitch to users and investors was *one* platform. If the product felt like six unrelated apps, the story fell apart — in the product and in the fundraise.
+## What should survive an empty search?
 
-## What was actually broken
+If you're looking for investors in Europe, getting zero results for one stage doesn't mean you've changed your mind about Europe. You should be able to change the stage without starting over.
 
-It wasn't the screens. It was that the company was still defining what it was, so every product team was making the foundational decisions again. The real need was a system that could absorb constant change without the product fragmenting.
+I kept the selected filters and rows in Redux Toolkit. React Query handled the results from the server. That meant we could refresh the list after a change without copying investor records into a second store and keeping both copies in sync.
 
-## The bet
+The split is the point: filters are something the user owns and we must never lose, results are a cache of something the server knows better than we do. Treating both as one pile of state is how you end up with a stale list and a filter bar that disagrees with it.
 
-Build the design system before building more UI. Shared tokens, components and interaction patterns first; then every tool is assembled from them, so a new product starts consistent by default instead of being made consistent later.
+Search spanning 390,000 profiles isn't a frontend problem alone, so the slow part of the work was agreeing the contract with the backend engineers — what a filter means, what comes back, what an empty result looks like — before either side wrote much.
 
-## Decisions
+## Four kinds of user, one dashboard
 
-### Who are we designing for?
+Six connected products shared the platform: startups, investors, corporate teams and universities all arriving at the same workflows from different directions.
 
-Four user groups with different goals: founders, investors, corporate partners and universities. We mapped their journeys first, so shared components served all four rather than whichever tool was being built that month. I turned those components into React, modelling each one's states (a modal's closed → opening → open → closing) before writing code.
+The tempting shape is one build per audience, and it's the wrong one — four copies of a dashboard that drift apart over a year. We built the workflows once and drove them from a state machine per role, so the interface only ever offers the actions that role can actually take. A screen a university can't act on isn't a disabled button they have to discover; it isn't there.
 
-### How do you keep up with a company that keeps pivoting?
+## Drawing the awkward states
 
-With tokens and patterns rather than finished pages. When direction changed, we changed the system once rather than every screen.
+Across those six products I worked on a shared design system — defined in Figma, then built as a React component library I helped maintain.
 
-### What does "the product" include?
+The part I found most useful was deciding how a component behaves *between* screens. Take an empty list. While a request is running, you're waiting. Once it finishes with no matches, you have a decision to make. If it fails, changing your filters won't help.
 
-Everything a user or investor sees. I also built the Webflow marketing site and designed the pitch decks, so the platform, the website and the fundraise all told the same story.
+All three can look like the same blank rectangle in a mockup. Building the components myself made me want to draw all three — loading, empty, error and disabled, specified once so a designer and an engineer reaching for the same component got the same answer.
 
-## Impact
-
-- One design system carried 6+ products, and new tools started from it instead of from scratch
-- Faster development cycles, as engineering built from shared components
-- Pitch materials I designed were used in the seed round that closed in June 2024, with investors from Germany, Switzerland and Sweden ([source](https://www.skvinvest.de/portfolio))
-
-
-## What it taught me
-
-Four years here took me from design intern to a designer who also shipped the components, and made me want to own what happens after the handoff too. That's why I moved into engineering.
-
-Detailed screens are under NDA; I'm happy to walk through them in an interview.
+I also worked on the user research and information architecture behind it: mapping journeys, testing prototypes, keeping web and mobile navigation recognisable as the same product.

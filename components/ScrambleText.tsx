@@ -40,13 +40,29 @@ export default function ScrambleText({
         clearTimeout(timerRef.current);
         if (!ref.current) return;
 
-        // Random glyphs have different widths than the final text, so lock the
-        // box to the real text's size for the whole animation — otherwise the
-        // surrounding line reflows on every frame.
+        // Random glyphs are wider than the final text, so lock the box to the real
+        // text's own size first — the span can then never grow or jump to another
+        // line while scrambling. Measured per line fragment, so a wrapped heading
+        // on mobile keeps wrapping instead of being forced onto one line.
         const el = ref.current;
+        el.textContent = text;
+        const lines = el.getClientRects();
         const rect = el.getBoundingClientRect();
         el.style.display = "inline-block";
-        el.style.minWidth = `${Math.ceil(rect.width)}px`;
+        el.style.verticalAlign = "top";
+        el.style.width = `${Math.ceil(rect.width)}px`;
+        el.style.height = `${Math.ceil(rect.height)}px`;
+        el.style.overflow = "hidden";
+        el.style.whiteSpace = lines.length > 1 ? "pre-wrap" : "nowrap";
+
+        const unlock = () => {
+            el.style.display = "";
+            el.style.verticalAlign = "";
+            el.style.width = "";
+            el.style.height = "";
+            el.style.overflow = "";
+            el.style.whiteSpace = "";
+        };
 
         // Show fully-scrambled immediately (no blank frame on start)
         const toScrambled = () => {
@@ -99,8 +115,7 @@ export default function ScrambleText({
                 frameRef.current = requestAnimationFrame(animate);
             } else {
                 ref.current.textContent = text;
-                ref.current.style.display = "";
-                ref.current.style.minWidth = "";
+                unlock();
             }
         };
 
@@ -108,12 +123,20 @@ export default function ScrambleText({
     }, [text, hold, duration]);
 
     const play = useCallback(() => {
+        // Every trigger respects reduced motion — the final text is already rendered
+        if (
+            typeof window !== "undefined" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+            if (ref.current) ref.current.textContent = text;
+            return;
+        }
         if (delay > 0) {
             timerRef.current = setTimeout(scramble, delay);
         } else {
             scramble();
         }
-    }, [delay, scramble]);
+    }, [delay, scramble, text]);
 
     // mount
     useEffect(() => {
@@ -126,7 +149,7 @@ export default function ScrambleText({
     useEffect(() => {
         if (trigger !== "parentHover") return;
         const root = ref.current?.closest("[data-scramble]");
-        if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (!root) return;
         root.addEventListener("mouseenter", play);
         return () => {
             root.removeEventListener("mouseenter", play);
